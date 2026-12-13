@@ -283,6 +283,7 @@ window.TB_BOOTSTRAP = {
 
 <div id="survey-app"><div class="loading-spinner"></div></div>
 
+<script src="/loaders/c3-order.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
   (async function () {
@@ -304,6 +305,11 @@ window.TB_BOOTSTRAP = {
         throw new Error("Missing TB_BOOTSTRAP values: locationId, supabaseUrl, supabaseKey");
       }
 
+      const pilot = window.C3Order?.pilot === true;
+      if (!pilot || config.locationId !== window.C3Order?.locationId) {
+        throw new Error("Auftrag nicht verfügbar.");
+      }
+
       const client = supabase.createClient(config.supabaseUrl, config.supabaseKey);
       const { data, error } = await client.from('kunden_config').select('*').eq('location_id', config.locationId).single();
       if (error) throw error;
@@ -316,7 +322,7 @@ window.TB_BOOTSTRAP = {
         avatarUrl: String(runtime.avatar_url || config.avatarUrl || ""),
         offerUrl: String(urls.offer_base_url || config.offerUrl || ""),
         settingProxyPath: String(runtime.setting_proxy_path || config.settingProxyPath || ""),
-        engineUrl: String(runtime.setting_engine_url || config.engineUrl || "")
+        engineUrl: pilot ? "/engines/tarivia-c5-setting.js" : String(runtime.setting_engine_url || config.engineUrl || "")
       };
 
       const designConfig = (data && typeof data.design_config === "object" && data.design_config) ? data.design_config : {};
@@ -337,7 +343,9 @@ window.TB_BOOTSTRAP = {
 
       const engineUrl = window.SURVEY_CONFIG.engineUrl;
       if (!engineUrl) throw new Error("Missing setting engine URL (runtime_config.setting_engine_url)");
-      const engineResp = await fetch(engineUrl + (engineUrl.includes("?") ? "&" : "?") + "v=" + Date.now());
+      const engineResp = await fetch(pilot ? engineUrl : engineUrl + (engineUrl.includes("?") ? "&" : "?") + "v=" + Date.now(),
+        pilot ? { redirect: "error" } : undefined);
+      if (pilot && !engineResp.ok) throw new Error("Auftrag nicht verfügbar.");
       const script = document.createElement('script');
       script.text = await engineResp.text();
       document.body.appendChild(script);

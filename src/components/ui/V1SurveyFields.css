@@ -1,0 +1,136 @@
+/* Archived V1 Closing field styles, limited to explicit Closing/Signing classes. */
+:is(.closing-survey, .v9-signing) .v9-survey-input {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: auto;
+  padding: 1.05rem 1.1rem;
+  border: 2px solid #f1f5f9;
+  border-radius: 1.25rem;
+  background: #f8fafc;
+  color: var(--survey-text, #334155);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-input::placeholder { color: #64748b; font-weight: 700; opacity: 1; }
+:is(.closing-survey, .v9-signing) .v9-survey-input:focus { background: white; border-color: #cbd5e1; }
+:is(.closing-survey, .v9-signing) .v9-survey-input[aria-invalid="true"] { border-color: #b91c1c; }
+
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice,
+:is(.closing-survey, .v9-signing) .v9-survey-consent {
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  block-size: auto;
+  white-space: normal;
+  text-align: start;
+  background: var(--survey-choice-background, white);
+  cursor: pointer;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice {
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 1.25rem;
+  padding: 1.1rem 1.4rem;
+  color: var(--survey-text, #0f172a);
+  font-weight: 900;
+  font-size: .98rem;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice:hover:not(:disabled, :has(:disabled)),
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice:has(:checked) {
+  border-color: #dbeafe;
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 18%);
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice:has(:checked) { border-color: var(--survey-primary); }
+
+:is(.closing-survey, .v9-signing) .v9-survey-consent {
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid #e6edf6;
+  border-radius: 18px;
+  padding: 12px;
+  color: #475569;
+  font-size: .9rem;
+  line-height: 1.35rem;
+  font-weight: 750;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-consent input[type="checkbox"],
+:is(.closing-survey, .v9-signing) .v9-survey-card-choice input[type="radio"] {
+  flex: 0 0 auto;
+  accent-color: var(--survey-primary);
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-consent input[type="checkbox"] { margin-block-start: 3px; }
+
+:is(.closing-survey, .v9-signing) .v9-survey-action {
+  min-block-size: 44px;
+  block-size: auto;
+  white-space: normal;
+  border-radius: 1.35rem;
+  padding: 1.05rem 1.2rem;
+  background: var(--survey-primary);
+  color: var(--survey-action-text, white);
+  font-family: inherit;
+  font-size: 1.02rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-action:hover:not(:disabled) {
+  background: var(--survey-primary);
+  opacity: .92;
+}
+
+:is(.closing-survey, .v9-signing) :is(.v9-survey-action, .v9-survey-input, .v9-survey-card-choice):disabled,
+:is(.closing-survey, .v9-signing) :is(.v9-survey-card-choice, .v9-survey-consent):has(:disabled) { cursor: default; opacity: .65; }
+
+:is(.closing-survey, .v9-signing) :is(.v9-survey-action, .v9-survey-input, .v9-survey-card-choice):focus-visible,
+:is(.closing-survey, .v9-signing) :is(.v9-survey-card-choice, .v9-survey-consent):has(:focus-visible),
+:is(.closing-survey, .v9-signing) .v9-survey-signature-surface:focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-signature {
+  border: 1px solid #e6edf6;
+  border-radius: 18px;
+  background: white;
+  padding: 12px;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-signature-surface {
+  display: block;
+  inline-size: 100%;
+  border-radius: 14px;
+  border: 1px dashed #94a3b8;
+  background: #f8fafc;
+  touch-action: none;
+  user-select: none;
+}
+
+:is(.closing-survey, .v9-signing) .v9-survey-signature-clear {
+  display: flex;
+  margin-inline-start: auto;
+  min-block-size: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding-inline: 8px;
+  color: var(--survey-text, #334155);
+  text-decoration: underline;
+  font-size: .9rem;
+  font-weight: 900;
+}

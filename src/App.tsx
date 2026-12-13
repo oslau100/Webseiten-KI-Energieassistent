@@ -1,8 +1,9 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, useLocation, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import Jahresrechnung from "./pages/Jahresrechnung";
@@ -24,7 +25,19 @@ import { WebsiteConfigProvider } from "./lib/websiteConfig";
 import { AutoPageTranslator } from "./components/AutoPageTranslator";
 import { WebsiteMetadata } from "./components/WebsiteMetadata";
 
+const Signing = lazy(() => import("./pages/Signing"));
 const queryClient = new QueryClient();
+
+function ProtectedJourneyEntry({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  if (window.location.hostname === "www.tarivia.de" && (search.get("c3") !== "1" || search.get("c6") !== "1")) {
+    search.set("c3", "1");
+    search.set("c6", "1");
+    return <Navigate replace to={{ ...location, search: search.toString() }} />;
+  }
+  return children;
+}
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -42,11 +55,12 @@ const App = () => (
             <Route path="/jahresrechnung" element={<Jahresrechnung />} />
             <Route path="/datenschutz" element={<Datenschutz />} />
             <Route path="/impressum" element={<Impressum />} />
-            <Route path="/start" element={<Start />} />
-            <Route path="/rechnungsprüfung" element={<Start />} />
-            <Route path="/rechnungspruefung" element={<Start />} />
+            <Route path="/start" element={<ProtectedJourneyEntry><Start /></ProtectedJourneyEntry>} />
+            <Route path="/rechnungsprüfung" element={<ProtectedJourneyEntry><Start /></ProtectedJourneyEntry>} />
+            <Route path="/rechnungspruefung" element={<ProtectedJourneyEntry><Start /></ProtectedJourneyEntry>} />
             <Route path="/tarif" element={<Tarif />} />
-            <Route path="/auftrag" element={<Auftrag />} />
+            <Route path="/auftrag" element={<ProtectedJourneyEntry><Auftrag /></ProtectedJourneyEntry>} />
+            <Route path="/signing" element={<Suspense fallback={null}><Signing /></Suspense>} />
             <Route path="/auftrag-eingegangen" element={<AuftragEingegangen />} />
             <Route path="/rechnung-eingegangen" element={<RechnungEingegangen />} />
             <Route path="/uebermittelt" element={<AuftragEingegangen />} />

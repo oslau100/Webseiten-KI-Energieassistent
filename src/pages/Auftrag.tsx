@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { SimpleFooter } from "@/components/SimpleFooter";
 import { useLocation } from "react-router-dom";
 
-const Auftrag = () => {
+const PilotClosing = lazy(() => import("./PilotClosing"));
+
+const LegacyAuftrag = () => {
   const location = useLocation();
   const src = `/loaders/auftrag.html${location.search || ""}`;
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -77,4 +79,10 @@ const Auftrag = () => {
   );
 };
 
-export default Auftrag;
+export default function Auftrag() {
+  const { search } = useLocation();
+  const locator = new URLSearchParams(search);
+  return locator.get("c3") === "1" && locator.get("c6") === "1"
+    ? <Suspense fallback={null}><PilotClosing key={search} orderUuid={locator.get("uuid") ?? ""} /></Suspense>
+    : <LegacyAuftrag />;
+}

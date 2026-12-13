@@ -128,14 +128,15 @@ window.TB_BOOTSTRAP = {
 
 <div id="tbx2026"><div class="wrap"><div class="top enter single" id="tbTop"><div class="pill lift"><span class="pulseDot" id="tbPulseDot"></span><span class="pillTxt" id="tbStatus">KI-Analyse abgeschlossen</span></div><div class="meta" id="tbOfferMeta" style="display:none !important;">Angebot</div></div><div class="hero"><div class="panel enter d2 lift"><h1 class="title" id="tbTitle">Tarifempfehlung</h1><div class="fazit" id="tbFazit">—</div></div><div class="save enter d3 lift" id="tbSavingsPanel"><div class="saveInner"><div class="saveK"><span id="tbSaveKicker">Deine jährliche Ersparnis</span></div><div class="saveV" id="tbSavingsVal">—</div><div class="saveH" id="tbSavingsHint">Basierend auf deinen Angaben & aktuellen Konditionen.</div></div></div></div><div class="section"><div class="compare" id="tbCompare"><div class="card lift enter d3" id="tbCurCard"><div class="tag" id="tbCurTag">Dein aktueller Tarif</div><div class="provider" id="tbCurProvider">—</div><div class="subname" id="tbCurSub"></div><div class="kpis"><div class="kpi"><div class="kK" id="tbLblYear">Gesamtkosten / Jahr</div><div class="kV" id="tbCurYear">—</div></div><div class="kpi"><div class="kK" id="tbLblMonth">Kosten / Monat</div><div class="kV" id="tbCurMonth">—</div></div></div><div class="actions"><a class="btn secondary" href="/start" rel="nofollow" id="tbBtnChange">Angaben ändern</a></div></div><div class="card lift enter d4" id="tbRecCard"><div class="tag" id="tbRecTag">Tarifempfehlung</div><div class="provider" id="tbRecProvider">—</div><div class="subname" id="tbRecName">—</div><div class="recMeta" id="tbRecMeta"></div><div class="kpis"><div class="kpi"><div class="kK" id="tbLblYear2">Gesamtkosten / Jahr</div><div class="kV" id="tbRecYear">—</div></div><div class="kpi"><div class="kK" id="tbLblMonth2">Kosten / Monat</div><div class="kV" id="tbRecMonth">—</div></div></div><div class="bul" id="tbBullets"></div><div class="actions"><a class="btn primary" href="/auftrag" rel="nofollow" id="tbBtnCta">Jetzt wechseln</a><button class="btn details" type="button" id="tbBtnDetails">Tarifdetails</button></div></div></div></div><div class="section"><div class="aiWrap lift enter" id="tbAiBox"><div class="aiHead"><div class="aiLabel"><span class="aiIc">⏳</span><span id="tbAiLabel">Deine persönliche Tarifberatung im Detail</span></div></div><div class="aiTxt" id="tbAiText"><div class="sk l w90"></div><div class="sk l w70"></div><div class="sk l w50"></div></div><div class="actions" id="tbAiCtaWrap"><a class="btn primary wide" href="#" rel="nofollow" id="tbBtnCta2">Jetzt wechseln</a></div></div></div></div><div class="modalBack" id="tbModalBack" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="tbModalTitle"><div class="modalTop"><div class="modalTitle" id="tbModalTitle">Tarifdetails</div><button class="modalClose" id="tbModalClose" type="button" aria-label="Close">×</button></div><div class="modalBody" id="tbModalBody"></div></div></div></div>
 
+<script src="/loaders/c3-order.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (async function(){
   const bootstrap = (window.TB_BOOTSTRAP && typeof window.TB_BOOTSTRAP === "object") ? window.TB_BOOTSTRAP : {};
   const SUPA_URL = String(bootstrap.supabaseUrl || "").trim();
   const SUPA_KEY = String(bootstrap.supabaseKey || "").trim();
-  if(!bootstrap.locationId || !SUPA_URL || !SUPA_KEY) { document.getElementById("tbFazit").textContent = "Konnte Daten nicht laden."; document.getElementById("tbAiText").textContent = "Die Tarifseite wird gerade vorbereitet."; return; }
-  const client = supabase.createClient(SUPA_URL, SUPA_KEY);
+  if(!window.C3Order?.pilot) { document.getElementById("tbFazit").textContent = "Konnte Daten nicht laden."; document.getElementById("tbAiText").textContent = "Die Tarifseite wird gerade vorbereitet."; return; }
+  const client = SUPA_URL && SUPA_KEY && window.supabase ? window.supabase.createClient(SUPA_URL, SUPA_KEY) : null;
   const PATHS = { auftrag: String(bootstrap.auftragUrl || "/auftrag"), start: String(bootstrap.startUrl || "/start") };
 
   function navigateTop(url) {
@@ -480,14 +481,18 @@ window.TB_BOOTSTRAP = {
     renderAiSummary(container,legacyText,lang,usecase); return "legacy";
   }
   try{
-    const locationId = String(bootstrap.locationId || window.SURVEY_CONFIG?.locationId || "").trim();
-    if (locationId) {
+    const locationId = window.C3Order.locationId;
+    if (client) {
       const { data: kundenConfig } = await client.from("kunden_config").select("design_config").eq("location_id", locationId).single();
       const designConfig = (kundenConfig && typeof kundenConfig.design_config === "object" && kundenConfig.design_config) ? kundenConfig.design_config : {};
       applyDesignVars(designConfig.brand, designConfig.offer);
     }
     const qp=new URLSearchParams(window.location.search); const uuid=qp.get("uuid"); const submissionId=qp.get("submission_id"); if(!uuid&&!submissionId) throw new Error("Fehlende URL-Parameter: uuid oder submission_id");
-    let q=client.from("auftraege").select("*"); q=uuid?q.eq("uuid",uuid):q.eq("submission_id",submissionId); const {data:rows,error}=await q.limit(1); if(error) throw error; const row=rows&&rows[0]?rows[0]:null; if(!row) throw new Error("Kein Auftrag gefunden.");
+    if (!uuid) {
+      throw new Error("Kein Auftrag gefunden.");
+    }
+    const row = await window.C3Order.read("offer", uuid);
+    if (!row) throw new Error("Kein Auftrag gefunden.");
     const lang=getLang(qp.get("lang")||row.language||"de"); const t=I18N[lang] || I18N.de; if(t.direction==="rtl") $("tbx2026").classList.add("rtl");
     $("tbStatus").textContent=t.statusLine || $("tbStatus").textContent;
     const usecase=pickUsecase(row); const ersparnis=(row.ersparnis==null)?null:Number(row.ersparnis);
@@ -504,8 +509,10 @@ window.TB_BOOTSTRAP = {
     const aiRoot=safeJson(row.ai_content) || (row.ai_content || {}); const U=pickAiBlock(aiRoot,lang,usecase,row.ai_usecase);
     const fazitText=removeSeparatorLines(strip(interp(resolveText(U.fazit,lang)||"",ctx))).trim(); renderFazit($("tbFazit"),fazitText,lang);
     $("tbCurTag").textContent=t.cur; $("tbRecTag").textContent=t.rec; $("tbLblYear").textContent=t.year; $("tbLblYear2").textContent=t.year; $("tbLblMonth").textContent=t.month; $("tbLblMonth2").textContent=t.month; $("tbBtnChange").textContent=t.change; $("tbBtnCta").textContent=t.cta; $("tbBtnCta2").textContent=t.cta; $("tbBtnDetails").textContent=t.details; $("tbSaveKicker").textContent=t.saveK; $("tbSavingsHint").textContent=t.saveH; $("tbAiLabel").textContent=t.aiSummary;
-    const finalAuftragUrl = buildFinalUrl(PATHS.auftrag, uuid || "", lang || "");
-    const finalStartUrl = buildFinalUrl(PATHS.start, uuid || "", lang || "");
+    const auftragUrl = buildFinalUrl(PATHS.auftrag, uuid || "", lang || "");
+    const finalAuftragUrl = window.C3Order.continueUrl(auftragUrl);
+    const startUrl = buildFinalUrl(PATHS.start, uuid || "", lang || "");
+    const finalStartUrl = window.C3Order.continueUrl(startUrl);
 
     $("tbBtnCta").href = finalAuftragUrl;
     $("tbBtnCta2").href = finalAuftragUrl;
@@ -537,6 +544,9 @@ window.TB_BOOTSTRAP = {
     window.addEventListener("resize",()=>{if($("tbModalBack").classList.contains("open")) positionModal();});
     window.addEventListener("orientationchange",()=>{if($("tbModalBack").classList.contains("open")) positionModal();});
     try { window.parent.visualViewport?.addEventListener("resize",positionModal); window.parent.visualViewport?.addEventListener("scroll",positionModal); } catch(_) {}
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if ($("tbRecCard")?.isConnected) window.C3Order.prepareRenderedOffer(row);
+    }));
   }catch(e){
     $("tbFazit").textContent="Konnte Daten nicht laden."; $("tbAiLabel").textContent="Fehler"; $("tbAiText").textContent=String(e.message || e);
   }
