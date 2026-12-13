@@ -1,0 +1,4 @@
+import { describe, it, expect } from "vitest";
+import { parseClosingSigningAck } from "./closingAck";
+const ack = { snapshotId: "10000000-0000-4000-8000-000000000001", snapshotFingerprint: "a".repeat(64), effectMode: "TEST_ONLY" };
+describe("actual snapshot ACK", () => { it("accepts only actual server fields", () => { expect(parseClosingSigningAck(ack)).toEqual(ack); }); it.each(["snapshotId", "snapshotFingerprint", "effectMode"])("rejects missing %s", key => { const bad = { ...ack }; delete bad[key]; expect(parseClosingSigningAck(bad)).toBeNull(); }); it.each([{ ...ack, receiptId: "fake" }, { ...ack, snapshotFingerprint: "fake" }, { ...ack, effectMode: "READY" }, { status: "ACCEPTED_FOR_SIGNING", signingRequestId: "fake" }])("rejects forged/old nominal ACK %j", bad => { expect(parseClosingSigningAck(bad)).toBeNull(); }); });

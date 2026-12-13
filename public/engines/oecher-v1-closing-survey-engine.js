@@ -268,6 +268,72 @@
     return String(getLanguageConfig().default_language || "de");
   };
 
+  const pilot = window.C3Order?.pilot === true;
+  const closingFields = Object.freeze({
+    anrede: "customer.salutation",
+    vorname: "customer.first_name",
+    nachname: "customer.last_name",
+    geburtsdatum: "customer.birth_date",
+    strasse: "supply.street",
+    hausnummer: "supply.house_number",
+    plz: "supply.postal_code",
+    stadt: "supply.city",
+    email: "contact.email",
+    kundennummer_aktuell: "previous_supplier.customer_number",
+    einzugsdatum: "supply.move_in_date",
+    meter_number: "meter.number",
+    malo: "meter.malo_id",
+    iban: "payment.iban",
+  });
+  let pilotManifest = null;
+  let savingDraft = Promise.resolve();
+  let pilotSaveFailed = false;
+
+  const applyPilotManifest = (manifest) => {
+    if (!Array.isArray(manifest?.fields) || !/^[0-9a-f]{64}$/.test(manifest.fingerprint)) {
+      throw new Error("Auftrag nicht verfügbar.");
+    }
+    for (const [column, key] of Object.entries(closingFields)) {
+      const field = manifest.fields.find(item => item.key === key);
+      if (field && Object.hasOwn(field, "value")) state.orderRow[column] = field.value;
+    }
+    pilotManifest = manifest;
+  };
+
+  const flushPilotDraft = async () => {
+    if (state.patchTimer) clearTimeout(state.patchTimer);
+    state.patchTimer = null;
+    const pending = state.lastOrderPatch;
+    state.lastOrderPatch = {};
+    savingDraft = savingDraft.then(async () => {
+      if (pilotSaveFailed || !Object.keys(pending).length) return;
+      try {
+        const fields = {};
+        for (const [column, raw] of Object.entries(pending)) {
+          if (Object.is(state.orderRow[column], raw)) continue;
+          const key = Object.hasOwn(closingFields, column) ? closingFields[column] : null;
+          if (!key || !pilotManifest.fields.some(field => field.key === key && !field.readOnly)) {
+            throw new Error("Auftrag nicht verfügbar.");
+          }
+          fields[key] = typeof raw === "string" ? raw.trim() || null : raw;
+        }
+        if (!Object.keys(fields).length) return;
+        const confirmed = await window.C3Order.save(state.uuid, {
+          commandId: crypto.randomUUID(),
+          manifestFingerprint: pilotManifest.fingerprint,
+          fields,
+          confirmations: {},
+        });
+        applyPilotManifest(confirmed);
+      } catch {
+        pilotSaveFailed = true;
+        showError(ui("loadError"));
+      }
+    });
+    await savingDraft;
+    return !pilotSaveFailed;
+  };
+
   const queueOrderPatch = (patch) => {
     if (!state.uuid || !state.locationId) return;
     if (!patch || typeof patch !== "object") return;
@@ -275,24 +341,12 @@
     state.lastOrderPatch = { ...state.lastOrderPatch, ...patch };
 
     if (state.patchTimer) clearTimeout(state.patchTimer);
-    state.patchTimer = setTimeout(async () => {
-      const toSend = { ...state.lastOrderPatch };
-      state.lastOrderPatch = {};
-      state.patchTimer = null;
-
-      try {
-        const client = supa();
-        const { error } = await client
-          .from("auftraege")
-          .update(toSend)
-          .eq("uuid", state.uuid)
-          .eq("location_id", state.locationId);
-        if (error) throw error;
-        state.orderRow = { ...(state.orderRow || {}), ...toSend };
-      } catch (e) {
-        console.warn("Order patch failed:", e?.message || e);
-      }
-    }, 350);
+    if (!pilot) {
+      pilotSaveFailed = true;
+      showError(ui("loadError"));
+      return;
+    }
+    state.patchTimer = setTimeout(() => { void flushPilotDraft(); }, 350);
   };
 
   const canBindColumn = (col) => {
@@ -2189,6 +2243,7 @@
       persistBoundValue(step.bind_column, v.value);
     }
 
+    if (pilot && !await flushPilotDraft()) return;
     const next = typeof step.next === "function" ? step.next() : step.next;
 
     if (next === "END") {
@@ -2222,6 +2277,10 @@
   const THANK_YOU_URL = String(urlCfg().closing_success_url || "/auftrag-eingegangen");
 
   const submitClosing = async () => {
+    if (pilot) {
+      showError(ui("loadError"));
+      return;
+    }
     if (state.isSubmitting) return;
     try {
       await enforceOecherEwvLegalLinks();
@@ -2833,25 +2892,13 @@
   // Init
   // -------------------------
   const loadOrderRow = async () => {
-    if (!state.uuid || !state.locationId) {
+    if (!pilot || !state.uuid || state.locationId !== window.C3Order.locationId) {
       const error = new Error("Diese Tarifempfehlung wurde nicht gefunden.");
       error.code = "offer_not_found";
       throw error;
     }
-    const client = supa();
-    const { data, error } = await client
-      .from("auftraege")
-      .select("*")
-      .eq("uuid", state.uuid)
-      .eq("location_id", state.locationId)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) {
-      const notFoundError = new Error("Diese Tarifempfehlung wurde nicht gefunden.");
-      notFoundError.code = "offer_not_found";
-      throw notFoundError;
-    }
-    state.orderRow = data;
+    state.orderRow = await window.C3Order.read("closing-view", state.uuid);
+    applyPilotManifest(await window.C3Order.manifest(state.uuid));
     state.orderLoaded = true;
   };
 

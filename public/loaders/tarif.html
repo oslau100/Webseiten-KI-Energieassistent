@@ -325,6 +325,7 @@ window.TB_BOOTSTRAP = {
 
 <script src="/engines/oecher-ewv-provider.js"></script>
 <script src="/engines/oecher-offer-preview.js"></script>
+<script src="/loaders/c3-order.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (async function(){
@@ -689,7 +690,11 @@ window.TB_BOOTSTRAP = {
       applyDesignVars(designConfig.brand, designConfig.offer);
     }
     const qp=new URLSearchParams(window.location.search); const uuid=qp.get("uuid"); const submissionId=qp.get("submission_id"); if(!uuid&&!submissionId) throw new Error("Fehlende URL-Parameter: uuid oder submission_id");
-    let q=client.from("auftraege").select("*").eq("location_id",locationId); q=uuid?q.eq("uuid",uuid):q.eq("submission_id",submissionId); const {data:rows,error}=await q.limit(1); if(error) throw error; const row=rows&&rows[0]?rows[0]:null; if(!row) throw new Error("Kein Auftrag gefunden.");
+    if (!window.C3Order?.pilot || locationId !== window.C3Order.locationId || !uuid) {
+      throw new Error("Kein Auftrag gefunden.");
+    }
+    const row = await window.C3Order.read("offer", uuid);
+    if (!row) throw new Error("Kein Auftrag gefunden.");
     const providerDisplay = window.OecherEwvProvider?.displayName(row, locationId) || row.tariff_provider || "—";
     const lang=getLang(qp.get("lang")||row.language||"de"); const t=I18N[lang] || I18N.de; if(t.direction==="rtl") $("tbx2026").classList.add("rtl");
     $("tbStatus").textContent=t.statusLine || $("tbStatus").textContent;
@@ -707,8 +712,10 @@ window.TB_BOOTSTRAP = {
     const aiRoot=safeJson(row.ai_content) || (row.ai_content || {}); const U=pickAiBlock(aiRoot,lang,usecase,row.ai_usecase);
     const fazitText=removeSeparatorLines(strip(interp(resolveText(U.fazit,lang)||"",ctx))).trim(); renderFazit($("tbFazit"),fazitText,lang);
     $("tbCurTag").textContent=t.cur; $("tbRecTag").textContent=t.rec; $("tbLblYear").textContent=t.year; $("tbLblYear2").textContent=t.year; $("tbLblMonth").textContent=t.month; $("tbLblMonth2").textContent=t.month; $("tbBtnChange").textContent=t.change; $("tbBtnCta").textContent=t.cta; $("tbBtnCta2").textContent=t.cta; $("tbBtnDetails").textContent=t.details; $("tbSaveKicker").textContent=t.saveK; $("tbSavingsHint").textContent=t.saveH; $("tbAiLabel").textContent=t.aiSummary;
-    const finalAuftragUrl = buildFinalUrl(PATHS.auftrag, uuid || "", lang || "");
-    const finalStartUrl = buildFinalUrl(PATHS.start, uuid || "", lang || "");
+    const auftragUrl = buildFinalUrl(PATHS.auftrag, uuid || "", lang || "");
+    const finalAuftragUrl = window.C3Order.continueUrl(auftragUrl);
+    const startUrl = buildFinalUrl(PATHS.start, uuid || "", lang || "");
+    const finalStartUrl = window.C3Order.continueUrl(startUrl);
 
     $("tbBtnCta").href = finalAuftragUrl;
     $("tbBtnCta2").href = finalAuftragUrl;
@@ -754,6 +761,9 @@ window.TB_BOOTSTRAP = {
       String($("tbRecProvider").textContent || "").trim() !== "—" &&
       String($("tbRecName").textContent || "").trim() !== "—";
     const announceOffer = () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if ($("tbRecCard")?.isConnected && !$("tbOfferView").hidden) window.C3Order.prepareRenderedOffer(row);
+      }));
       if (!validOffer) return;
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!document.getElementById("tbRecCard")?.isConnected) return;
